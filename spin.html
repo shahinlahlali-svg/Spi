@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpinAvis — Roulette</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--bg:#0a0a12;--card:#13131e;--border:#1e1e2e;--txt:#f0eee8;--muted:#6b6b80;--primary:#d4a017;--font:'Plus Jakarta Sans',system-ui,sans-serif;}
+body{background:var(--bg);color:var(--txt);font-family:var(--font);min-height:100vh;display:flex;flex-direction:column;}
+a{color:inherit;text-decoration:none;}
+button{cursor:pointer;font-family:var(--font);}
+
+.spinner-wrap{flex:1;display:flex;align-items:center;justify-content:center;}
+.spin-ring{width:36px;height:36px;border:3px solid var(--primary);border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Header */
+.header{height:56px;background:rgba(13,13,26,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:12px;flex-shrink:0;}
+.back-btn{width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);text-decoration:none;font-size:16px;}
+.back-btn:hover{color:var(--txt);}
+
+/* Content */
+.content{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 16px 40px;max-width:500px;margin:0 auto;width:100%;}
+
+/* Badge */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:20px;font-size:12px;font-weight:700;margin-bottom:16px;}
+
+/* Roulette */
+.wheel-wrap{position:relative;margin-bottom:20px;}
+.wheel-pointer{position:absolute;top:-14px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;z-index:10;}
+canvas{display:block;border-radius:50%;}
+
+/* Spin button */
+.spin-btn{width:100%;max-width:320px;padding:16px;border-radius:14px;font-size:16px;font-weight:900;border:none;margin-top:16px;transition:opacity .15s,transform .1s;}
+.spin-btn:hover:not(:disabled){opacity:.88;}
+.spin-btn:active:not(:disabled){transform:scale(.97);}
+.spin-btn:disabled{opacity:.5;cursor:not-allowed;}
+
+/* Prizes list */
+.prizes-wrap{width:100%;max-width:360px;margin-top:20px;}
+.prizes-label{font-size:10px;color:var(--muted);text-align:center;text-transform:uppercase;letter-spacing:2px;font-weight:700;margin-bottom:10px;}
+.prizes-chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;}
+.prize-chip{display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:20px;font-size:12px;font-weight:600;}
+
+/* Won card */
+.won-card{width:100%;max-width:340px;border-radius:24px;padding:30px;text-align:center;animation:popIn .4s cubic-bezier(.34,1.56,.64,1);}
+@keyframes popIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+.won-emoji{width:90px;height:90px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:44px;margin:0 auto 16px;}
+.won-congrats{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;margin-bottom:6px;}
+.won-title{font-size:26px;font-weight:900;margin-bottom:8px;}
+.won-desc{font-size:13px;color:var(--muted);margin-bottom:20px;line-height:1.5;}
+.won-cta{display:flex;align-items:center;justify-content:center;gap:7px;padding:14px;border-radius:14px;font-size:14px;font-weight:800;color:#fff;border:none;cursor:pointer;width:100%;}
+.won-stars{display:flex;justify-content:center;gap:4px;margin:14px 0;font-size:20px;}
+
+/* Already played */
+.clock-icon{font-size:60px;margin-bottom:16px;}
+.already-title{font-size:26px;font-weight:900;margin-bottom:8px;text-align:center;}
+.already-desc{font-size:13px;color:var(--muted);text-align:center;margin-bottom:20px;line-height:1.5;max-width:280px;}
+
+/* Confetti */
+.confetti-piece{position:fixed;top:-10px;width:10px;height:10px;border-radius:2px;pointer-events:none;z-index:9999;animation:fall linear forwards;}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:0;}}
+
+/* Branding */
+.branding{text-align:center;padding:20px 0 8px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--muted);}
+.brand-dot{width:20px;height:20px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;color:#000;}
+
+.btn-back{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;max-width:280px;margin:12px auto 0;padding:12px;border-radius:12px;font-size:13px;font-weight:700;background:transparent;border:1.5px solid var(--border);color:var(--muted);}
+.btn-back:hover{color:var(--txt);border-color:var(--muted);}
+</style>
+</head>
+<body>
+
+<div id="app"><div class="spinner-wrap"><div class="spin-ring"></div></div></div>
+
+<script>
+// ─── STORE ───────────────────────────────────────────────────────────────────
+const STORE_KEY = 'spinavis_businesses'
+function getBusiness(slug) {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)||'[]').find(b=>b.slug===slug)||null } catch { return null }
+}
+function getSlug() { return new URLSearchParams(location.search).get('slug')||'' }
+function getTodayKey() { const d=new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}` }
+const playKey = slug => 'spinavis_played_'+slug
+function hasPlayedToday(slug) {
+  try {
+    const raw = localStorage.getItem(playKey(slug))
+    if (!raw) return {played:false,prize:null}
+    const d = JSON.parse(raw)
+    return d.date===getTodayKey() ? {played:true,prize:d.prize||null} : {played:false,prize:null}
+  } catch { return {played:false,prize:null} }
+}
+function savePlayedToday(slug, prize) {
+  try { localStorage.setItem(playKey(slug), JSON.stringify({date:getTodayKey(),prize})) } catch {}
+}
+function incrementReviews(slug) {
+  try {
+    const all = JSON.parse(localStorage.getItem(STORE_KEY)||'[]')
+    const idx = all.findIndex(b=>b.slug===slug)
+    if (idx>=0) { all[idx].reviewCount=(all[idx].reviewCount||0)+1; localStorage.setItem(STORE_KEY,JSON.stringify(all)) }
+  } catch {}
+}
+
+// ─── ROULETTE ────────────────────────────────────────────────────────────────
+function buildWheel(prizes, size, primaryColor) {
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  const cx = size/2, cy = size/2, r = size/2 - 8
+  const arc = (2*Math.PI)/prizes.length
+
+  prizes.forEach((p,i) => {
+    const a0 = -Math.PI/2 + i*arc
+    const a1 = a0 + arc
+    // Slice
+    ctx.beginPath()
+    ctx.moveTo(cx,cy)
+    ctx.arc(cx,cy,r,a0,a1)
+    ctx.closePath()
+    ctx.fillStyle = p.color
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    // Label
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(a0 + arc/2)
+    const rLabel = r * 0.66
+    ctx.translate(rLabel, 0)
+    ctx.rotate(Math.PI/2)
+    ctx.textAlign = 'center'
+    const maxLen = prizes.length <= 6 ? 11 : 8
+    const lbl = p.label.length > maxLen ? p.label.slice(0,maxLen-1)+'...' : p.label
+    const fs = prizes.length <= 6 ? 11 : 9
+    const efs = prizes.length <= 6 ? 16 : 13
+    ctx.font = `${efs}px sans-serif`
+    ctx.fillText(p.emoji||'🎁', 0, -(fs+2))
+    ctx.font = `700 ${fs}px system-ui`
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'
+    ctx.fillText(lbl, 0, fs/2+2)
+    ctx.restore()
+  })
+
+  // Outer ring
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,2*Math.PI); ctx.strokeStyle=primaryColor; ctx.lineWidth=5; ctx.stroke()
+  ctx.beginPath(); ctx.arc(cx,cy,r+8,0,2*Math.PI); ctx.strokeStyle=primaryColor; ctx.globalAlpha=.3; ctx.lineWidth=2; ctx.stroke()
+  ctx.globalAlpha=1
+
+  // Hub
+  const hubR = size*0.1
+  const grad = ctx.createRadialGradient(cx-hubR*.3,cy-hubR*.3,1,cx,cy,hubR)
+  grad.addColorStop(0,'#f8e070'); grad.addColorStop(1,primaryColor)
+  ctx.beginPath(); ctx.arc(cx,cy,hubR+4,0,2*Math.PI); ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fill()
+  ctx.beginPath(); ctx.arc(cx,cy,hubR,0,2*Math.PI); ctx.fillStyle=grad; ctx.fill()
+  ctx.beginPath(); ctx.arc(cx,cy,hubR,0,2*Math.PI); ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=2; ctx.stroke()
+  ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font=`800 ${Math.round(hubR*.55)}px system-ui`; ctx.fillStyle='#1a0e00'; ctx.fillText('SPIN',cx,cy)
+
+  return canvas
+}
+
+let isSpinning = false
+let currentAngle = 0
+let wheelCanvas = null
+let wrapEl = null
+
+function spinWheel(prizes, primaryColor, onResult) {
+  if (isSpinning) return
+  isSpinning = true
+
+  document.getElementById('spin-btn').disabled = true
+
+  const arc = (2*Math.PI)/prizes.length
+  const targetIdx = Math.floor(Math.random()*prizes.length)
+  const spins = 5 + Math.random()*3
+  const targetAngle = spins*2*Math.PI + (Math.PI/2) - (targetIdx*arc + arc/2)
+  const start = performance.now()
+  const duration = 4000 + Math.random()*1500
+  const fromAngle = currentAngle
+
+  function ease(t) { return t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2 }
+
+  function frame(now) {
+    const elapsed = now - start
+    const progress = Math.min(elapsed/duration, 1)
+    currentAngle = fromAngle + (targetAngle-fromAngle)*ease(progress)
+
+    const ctx = wheelCanvas.getContext('2d')
+    const size = wheelCanvas.width
+    ctx.clearRect(0,0,size,size)
+    ctx.save()
+    ctx.translate(size/2,size/2)
+    ctx.rotate(currentAngle)
+    ctx.translate(-size/2,-size/2)
+    const tmp = buildWheel(prizes, size, primaryColor)
+    ctx.drawImage(tmp,0,0)
+    ctx.restore()
+
+    if (progress < 1) { requestAnimationFrame(frame); return }
+
+    isSpinning = false
+    setTimeout(() => onResult(prizes[targetIdx]), 400)
+  }
+
+  requestAnimationFrame(frame)
+}
+
+// ─── CONFETTI ────────────────────────────────────────────────────────────────
+function launchConfetti(color) {
+  const colors = [color,'#f5d060','#ffffff','#2ecc71','#e74c3c','#3498db']
+  for (let i=0; i<80; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div')
+      el.className = 'confetti-piece'
+      el.style.cssText = `left:${Math.random()*100}vw;background:${colors[Math.floor(Math.random()*colors.length)]};width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;animation-duration:${2+Math.random()*2}s;animation-delay:0s;border-radius:${Math.random()>0.5?'50%':'2px'};transform:rotate(${Math.random()*360}deg)`
+      document.body.appendChild(el)
+      setTimeout(()=>el.remove(), 4000)
+    }, i*30)
+  }
+}
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
+function renderAlreadyPlayed(b, prize) {
+  const color = b.primaryColor||'#d4a017'
+  const prizeCard = prize ? `
+    <div style="background:${prize.color}12;border:1.5px solid ${prize.color}40;border-radius:18px;padding:22px;margin-bottom:16px;max-width:280px;width:100%;">
+      <p style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:${prize.color};margin-bottom:8px;">Votre lot du jour</p>
+      <div style="font-size:40px;margin-bottom:8px;">${prize.emoji||'🎁'}</div>
+      <p style="font-size:17px;font-weight:800;">${prize.label}</p>
+      <div style="margin-top:12px;background:${prize.color};color:#fff;padding:10px;border-radius:10px;font-size:13px;font-weight:700;">🎁 A presenter au comptoir</div>
+    </div>` : ''
+
+  document.getElementById('app').innerHTML = `
+    <div class="header">
+      <a class="back-btn" href="client.html?slug=${b.slug}">←</a>
+      <div style="flex:1;"><div style="font-size:14px;font-weight:700;">${b.name}</div><div style="font-size:11px;color:var(--muted);">Roulette des cadeaux</div></div>
+    </div>
+    <div class="content" style="text-align:center;">
+      <div class="clock-icon">⏰</div>
+      <div class="already-title">Deja joue aujourd'hui !</div>
+      <div class="already-desc">Vous avez deja tourne la roulette aujourd'hui. Revenez demain pour tenter votre chance.</div>
+      ${prizeCard}
+      <p style="font-size:11px;color:var(--muted);margin-bottom:20px;">La roulette se reinitialise chaque jour a minuit.</p>
+      <a href="client.html?slug=${b.slug}" class="btn-back">← Retour au commerce</a>
+      <div class="branding"><div class="brand-dot">S</div>Propulse par <strong style="color:var(--primary);margin-left:3px;">SpinAvis</strong></div>
+    </div>`
+}
+
+function renderWon(b, prize) {
+  const color = b.primaryColor||'#d4a017'
+  document.getElementById('app').innerHTML = `
+    <div class="header">
+      <a class="back-btn" href="client.html?slug=${b.slug}">←</a>
+      <div style="flex:1;"><div style="font-size:14px;font-weight:700;">${b.name}</div><div style="font-size:11px;color:var(--muted);">Roulette des cadeaux</div></div>
+    </div>
+    <div class="content">
+      <div class="won-card" style="background:linear-gradient(135deg,${prize.color}20,${prize.color}08);border:2px solid ${prize.color}50;">
+        <div class="won-emoji" style="background:${prize.color}25;border:3px solid ${prize.color}60;">${prize.emoji||'🎁'}</div>
+        <div class="won-congrats" style="color:${prize.color};">Felicitations !</div>
+        <div class="won-title">${prize.label}</div>
+        <div class="won-desc">Montrez cet ecran au comptoir pour beneficier de votre recompense.</div>
+        <button class="won-cta" style="background:${prize.color};">🎁 A presenter au comptoir</button>
+      </div>
+      <div class="won-stars">${Array(5).fill(`<span style="color:${color}">★</span>`).join('')}</div>
+      <p style="font-size:13px;color:var(--muted);text-align:center;">Merci de soutenir <strong style="color:var(--txt);">${b.name}</strong> !</p>
+      <a href="client.html?slug=${b.slug}" class="btn-back" style="margin-top:16px;">← Retour au commerce</a>
+      <div class="branding"><div class="brand-dot">S</div>Propulse par <strong style="color:var(--primary);margin-left:3px;">SpinAvis</strong></div>
+    </div>`
+}
+
+function renderReady(b) {
+  const color = b.primaryColor||'#d4a017'
+  const prizes = b.prizes?.length >= 2 ? b.prizes : [
+    {id:'1',label:'Cafe offert',color:'#c0392b',emoji:'☕'},
+    {id:'2',label:'Dessert offert',color:'#d4a017',emoji:'🍰'},
+    {id:'3',label:'-10%',color:'#2ecc71',emoji:'💸'},
+    {id:'4',label:'Boisson offerte',color:'#3498db',emoji:'🥤'},
+    {id:'5',label:'Entree offerte',color:'#9b59b6',emoji:'🥗'},
+    {id:'6',label:'Tentez encore !',color:'#e67e22',emoji:'🎲'},
+  ]
+
+  const size = Math.min(window.innerWidth - 48, 320)
+
+  const chipsHTML = prizes.map(p=>`<div class="prize-chip" style="background:${p.color}18;border:1px solid ${p.color}40;color:var(--txt);">${p.emoji||''} ${p.label}</div>`).join('')
+
+  document.getElementById('app').innerHTML = `
+    <div class="header">
+      <a class="back-btn" href="client.html?slug=${b.slug}">←</a>
+      <div style="flex:1;"><div style="font-size:14px;font-weight:700;">${b.name}</div><div style="font-size:11px;color:var(--muted);">Roulette des cadeaux</div></div>
+      ${b.logoUrl ? `<img src="${b.logoUrl}" style="width:32px;height:32px;border-radius:8px;object-fit:cover;">` : ''}
+    </div>
+    <div class="content">
+      <div class="badge" style="background:${color}15;color:${color};">✓ Merci pour votre avis Google !</div>
+      <h1 style="font-size:26px;font-weight:900;text-align:center;margin-bottom:6px;">Tournez la roulette</h1>
+      <p style="font-size:13px;color:var(--muted);text-align:center;margin-bottom:20px;">Cliquez sur le bouton pour tenter votre chance.</p>
+
+      <div class="wheel-wrap" id="wheel-wrap">
+        <div class="wheel-pointer" id="pointer" style="border-top:18px solid ${color};"></div>
+        <div id="wheel-canvas-wrap"></div>
+      </div>
+
+      <button id="spin-btn" class="spin-btn" style="background:${color};color:#000;max-width:${size}px;" onclick="doSpin()">
+        🎰 Tourner la roulette !
+      </button>
+
+      <div class="prizes-wrap">
+        <div class="prizes-label">Lots a gagner</div>
+        <div class="prizes-chips">${chipsHTML}</div>
+      </div>
+
+      <div class="branding"><div class="brand-dot">S</div>Propulse par <strong style="color:var(--primary);margin-left:3px;">SpinAvis</strong></div>
+    </div>`
+
+  // Build wheel
+  wheelCanvas = buildWheel(prizes, size, color)
+  document.getElementById('wheel-canvas-wrap').appendChild(wheelCanvas)
+
+  // Store prizes for spin
+  window._prizes = prizes
+  window._color = color
+  window._slug = b.slug
+}
+
+function doSpin() {
+  spinWheel(window._prizes, window._color, prize => {
+    const slug = window._slug
+    savePlayedToday(slug, prize)
+    incrementReviews(slug)
+    launchConfetti(prize.color)
+    setTimeout(() => {
+      const b = getBusiness(slug)
+      renderWon(b, prize)
+    }, 600)
+  })
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function init() {
+  const slug = getSlug()
+  const b = getBusiness(slug)
+
+  if (!b) {
+    document.getElementById('app').innerHTML = `
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px;">
+        <div style="font-size:48px;">🔍</div>
+        <h1 style="font-size:18px;font-weight:800;">Commerce introuvable</h1>
+        <a href="dashboard.html" style="font-size:13px;color:var(--primary);">Retour au dashboard</a>
+      </div>`
+    return
+  }
+
+  const {played, prize} = hasPlayedToday(slug)
+  if (played) { renderAlreadyPlayed(b, prize); return }
+
+  renderReady(b)
+}
+
+init()
+</script>
+</body>
+</html>

@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpinAvis — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Plus+Jakarta+Sans:wght@400;600;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#0a0a12;--bg2:#0f0f1a;--card:#13131e;--border:#1e1e2e;
+  --txt:#f0eee8;--muted:#6b6b80;--primary:#d4a017;
+  --radius:14px;--font:'Plus Jakarta Sans',system-ui,sans-serif;
+}
+body{background:var(--bg);color:var(--txt);font-family:var(--font);min-height:100vh;}
+a{color:inherit;text-decoration:none;}
+button{cursor:pointer;font-family:var(--font);}
+input,select,textarea{font-family:var(--font);}
+
+/* Layout */
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 24px;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.topbar-logo{font-size:18px;font-weight:900;color:var(--primary);}
+.topbar-logo span{color:var(--txt);}
+.topbar-actions{display:flex;gap:10px;}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:10px;font-size:13px;font-weight:700;border:none;transition:opacity .15s,transform .1s;}
+.btn:active{transform:scale(.97);}
+.btn-primary{background:var(--primary);color:#000;}
+.btn-primary:hover{opacity:.88;}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border);}
+.btn-ghost:hover{color:var(--txt);border-color:var(--muted);}
+.btn-danger{background:#e74c3c22;color:#e74c3c;border:1px solid #e74c3c44;}
+.btn-danger:hover{background:#e74c3c33;}
+.btn-sm{padding:6px 12px;font-size:12px;}
+
+/* Container */
+.container{max-width:960px;margin:0 auto;padding:32px 20px;}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);}
+.card-header{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.card-body{padding:22px;}
+
+/* Business list */
+.biz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:24px;}
+.biz-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;transition:border-color .2s;}
+.biz-card:hover{border-color:var(--primary);}
+.biz-card-header{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+.biz-avatar{width:46px;height:46px;border-radius:10px;object-fit:cover;flex-shrink:0;}
+.biz-avatar-letter{width:46px;height:46px;border-radius:10px;background:var(--primary);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:#000;flex-shrink:0;}
+.biz-name{font-size:15px;font-weight:700;}
+.biz-cat{font-size:11px;color:var(--muted);margin-top:2px;}
+.biz-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:600;background:var(--primary)22;color:var(--primary);border:1px solid var(--primary)44;}
+
+/* Empty state */
+.empty{text-align:center;padding:60px 20px;}
+.empty-icon{width:70px;height:70px;border-radius:20px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:28px;}
+.empty h2{font-size:18px;font-weight:700;margin-bottom:8px;}
+.empty p{color:var(--muted);font-size:13px;margin-bottom:24px;}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:20px;width:100%;max-width:680px;max-height:90vh;overflow-y:auto;}
+.modal-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg2);z-index:10;}
+.modal-title{font-size:16px;font-weight:800;}
+.modal-body{padding:24px;}
+.modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;}
+
+/* Form */
+.field{margin-bottom:18px;}
+.field label{display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;}
+.field input,.field select,.field textarea{width:100%;background:#0c0c18;border:1.5px solid var(--border);border-radius:10px;padding:10px 13px;font-size:13px;color:var(--txt);outline:none;transition:border-color .2s;}
+.field input:focus,.field select,.field textarea:focus{border-color:var(--primary);}
+.field select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b6b80' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px;}
+.field textarea{resize:vertical;min-height:80px;}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.field-hint{font-size:11px;color:var(--muted);margin-top:5px;}
+
+/* Tabs (wizard steps) */
+.steps{display:flex;gap:0;margin-bottom:28px;border-bottom:2px solid var(--border);}
+.step-tab{padding:10px 14px;font-size:12px;font-weight:700;color:var(--muted);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;display:flex;align-items:center;gap:5px;transition:color .15s;}
+.step-tab.active{color:var(--primary);border-bottom-color:var(--primary);}
+
+/* Color picker */
+.color-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+.color-swatch{width:30px;height:30px;border-radius:8px;cursor:pointer;border:2px solid transparent;transition:transform .15s;}
+.color-swatch.selected{border-color:#fff;transform:scale(1.15);}
+
+/* Prize list */
+.prize-list{display:flex;flex-direction:column;gap:8px;}
+.prize-item{display:flex;align-items:center;gap:10px;background:#0c0c18;border:1px solid var(--border);border-radius:10px;padding:10px 12px;}
+.prize-color-dot{width:18px;height:18px;border-radius:50%;flex-shrink:0;}
+.prize-emoji-input{width:44px;background:transparent;border:1px solid var(--border);border-radius:6px;padding:4px;text-align:center;font-size:16px;color:var(--txt);}
+.prize-label-input{flex:1;background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;color:var(--txt);}
+.prize-color-input{width:32px;height:32px;border-radius:6px;border:none;cursor:pointer;padding:0;}
+
+/* Image upload */
+.img-upload{border:2px dashed var(--border);border-radius:12px;min-height:110px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;transition:border-color .2s;}
+.img-upload:hover{border-color:var(--primary);}
+.img-upload img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;}
+.img-upload-inner{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);font-size:12px;}
+.img-upload-icon{font-size:24px;}
+
+/* QR modal */
+.qr-preview{background:#fff;border-radius:12px;padding:12px;display:inline-block;}
+
+/* Stats */
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center;}
+.stat-num{font-size:26px;font-weight:900;color:var(--primary);}
+.stat-lbl{font-size:11px;color:var(--muted);margin-top:3px;}
+
+/* Notification */
+.notif{position:fixed;bottom:24px;right:24px;background:#2ecc71;color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:700;z-index:9999;transform:translateY(80px);opacity:0;transition:transform .3s,opacity .3s;}
+.notif.show{transform:translateY(0);opacity:1;}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-logo">Spin<span>Avis</span></div>
+  <div class="topbar-actions">
+    <button class="btn btn-primary" onclick="openModal()">+ Nouveau commerce</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="container">
+  <div id="stats-row" class="stats-row" style="display:none;"></div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+    <div>
+      <h1 style="font-size:20px;font-weight:900;">Mes commerces</h1>
+      <p style="font-size:13px;color:var(--muted);margin-top:2px;">Gerez vos fiches et generez vos flyers</p>
+    </div>
+  </div>
+
+  <div id="biz-grid" class="biz-grid"></div>
+  <div id="empty-state" class="empty" style="display:none;">
+    <div class="empty-icon">🏪</div>
+    <h2>Aucun commerce</h2>
+    <p>Creez votre premier commerce pour generer un QR code et un flyer.</p>
+    <button class="btn btn-primary" onclick="openModal()">+ Creer mon commerce</button>
+  </div>
+</div>
+
+<!-- MODAL CREATE/EDIT -->
+<div id="modal" class="modal-overlay" style="display:none;" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">Nouveau commerce</div>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Steps -->
+      <div class="steps">
+        <button class="step-tab active" onclick="goStep(1)" id="tab1">🏪 Identite</button>
+        <button class="step-tab" onclick="goStep(2)" id="tab2">🖼 Medias</button>
+        <button class="step-tab" onclick="goStep(3)" id="tab3">🔗 Liens</button>
+        <button class="step-tab" onclick="goStep(4)" id="tab4">📣 Marketing</button>
+        <button class="step-tab" onclick="goStep(5)" id="tab5">🎁 Lots</button>
+      </div>
+
+      <!-- Step 1: Identite -->
+      <div id="step1">
+        <div class="field-row">
+          <div class="field">
+            <label>Nom du commerce *</label>
+            <input id="f-name" type="text" placeholder="Le Bistrot Parisien">
+          </div>
+          <div class="field">
+            <label>Categorie</label>
+            <select id="f-cat">
+              <option>Restaurant</option><option>Pizzeria</option><option>Cafe / Bar</option>
+              <option>Salon de coiffure</option><option>Institut de beaute</option>
+              <option>Boulangerie</option><option>Brasserie</option><option>Fast-food</option>
+              <option>Epicerie</option><option>Autre commerce</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Slogan</label>
+          <input id="f-slogan" type="text" placeholder="Le meilleur restaurant du quartier !">
+        </div>
+        <div class="field">
+          <label>Couleur principale</label>
+          <div class="color-grid" id="color-grid"></div>
+          <input type="color" id="f-color" value="#d4a017" style="margin-top:10px;width:42px;height:32px;border:none;border-radius:8px;cursor:pointer;padding:0;">
+        </div>
+      </div>
+
+      <!-- Step 2: Medias -->
+      <div id="step2" style="display:none;">
+        <div class="field">
+          <label>Logo</label>
+          <div class="img-upload" id="logo-drop" onclick="triggerUpload('logo-input')">
+            <img id="logo-preview" src="" style="display:none;">
+            <div class="img-upload-inner" id="logo-placeholder">
+              <div class="img-upload-icon">🏪</div>
+              <span>Cliquez ou glissez une image</span>
+            </div>
+          </div>
+          <input type="file" id="logo-input" accept="image/*" style="display:none;" onchange="handleImg(this,'logo-preview','logo-placeholder')">
+        </div>
+        <div class="field">
+          <label>Photo principale</label>
+          <div class="img-upload" id="main-drop" style="aspect-ratio:16/7" onclick="triggerUpload('main-input')">
+            <img id="main-preview" src="" style="display:none;">
+            <div class="img-upload-inner" id="main-placeholder">
+              <div class="img-upload-icon">📸</div>
+              <span>Photo de couverture</span>
+            </div>
+          </div>
+          <input type="file" id="main-input" accept="image/*" style="display:none;" onchange="handleImg(this,'main-preview','main-placeholder')">
+        </div>
+      </div>
+
+      <!-- Step 3: Liens -->
+      <div id="step3" style="display:none;">
+        <div class="field">
+          <label>Lien Google Reviews *</label>
+          <input id="f-google" type="url" placeholder="https://g.page/r/votre-restaurant/review">
+          <div class="field-hint">Ce lien s'ouvre quand le client clique "Laisser mon avis"</div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Instagram</label>
+            <input id="f-insta" type="url" placeholder="https://instagram.com/...">
+          </div>
+          <div class="field">
+            <label>Facebook</label>
+            <input id="f-fb" type="url" placeholder="https://facebook.com/...">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>TikTok</label>
+            <input id="f-tiktok" type="url" placeholder="https://tiktok.com/@...">
+          </div>
+          <div class="field">
+            <label>Site web</label>
+            <input id="f-web" type="url" placeholder="https://votre-site.fr">
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Marketing -->
+      <div id="step4" style="display:none;">
+        <div class="field">
+          <label>Texte promotionnel</label>
+          <textarea id="f-promo" placeholder="Montrez votre avis Google et obtenez une surprise ! Valable une fois par visite."></textarea>
+        </div>
+        <div class="field">
+          <label>Taille du texte</label>
+          <select id="f-fontsize">
+            <option value="sm">Petit</option>
+            <option value="md" selected>Normal</option>
+            <option value="lg">Grand</option>
+            <option value="xl">Tres grand</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Step 5: Lots -->
+      <div id="step5" style="display:none;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <p style="font-size:12px;color:var(--muted);">Min 2 lots, max 8 lots</p>
+          <button class="btn btn-ghost btn-sm" onclick="addPrize()">+ Ajouter un lot</button>
+        </div>
+        <div class="prize-list" id="prize-list"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
+      <button id="btn-prev" class="btn btn-ghost" onclick="prevStep()" style="display:none;">← Precedent</button>
+      <button id="btn-next" class="btn btn-primary" onclick="nextStep()">Suivant →</button>
+      <button id="btn-save" class="btn btn-primary" onclick="saveBusiness()" style="display:none;">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL QR CODE -->
+<div id="qr-modal" class="modal-overlay" style="display:none;" onclick="if(event.target===this)closeQR()">
+  <div class="modal" style="max-width:400px;text-align:center;">
+    <div class="modal-header">
+      <div class="modal-title" id="qr-title">QR Code</div>
+      <button class="btn btn-ghost btn-sm" onclick="closeQR()">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+      <div class="qr-preview"><canvas id="qr-canvas"></canvas></div>
+      <p id="qr-url" style="font-size:11px;color:var(--muted);word-break:break-all;max-width:300px;"></p>
+      <button class="btn btn-primary" onclick="downloadQR()">Telecharger PNG</button>
+    </div>
+  </div>
+</div>
+
+<!-- NOTIFICATION -->
+<div id="notif" class="notif"></div>
+
+<script>
+// ─── STORE ───────────────────────────────────────────────────────────────────
+const STORE_KEY = 'spinavis_businesses'
+
+function getAllBusinesses() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || '[]') } catch { return [] }
+}
+
+function saveBusinessToStore(biz) {
+  const all = getAllBusinesses()
+  const idx = all.findIndex(b => b.id === biz.id)
+  if (idx >= 0) all[idx] = biz; else all.push(biz)
+  localStorage.setItem(STORE_KEY, JSON.stringify(all))
+}
+
+function deleteBusinessFromStore(id) {
+  const all = getAllBusinesses().filter(b => b.id !== id)
+  localStorage.setItem(STORE_KEY, JSON.stringify(all))
+}
+
+function generateSlug(name) {
+  return name.toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+    + '-' + Math.random().toString(36).slice(2, 6)
+}
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let currentStep = 1
+let editingId = null
+let prizes = []
+
+const PRIZE_COLORS = ['#c0392b','#d4a017','#2ecc71','#3498db','#9b59b6','#e67e22','#1abc9c','#e74c3c','#f39c12','#16a085']
+const COLOR_PRESETS = ['#d4a017','#e74c3c','#3498db','#2ecc71','#9b59b6','#e67e22','#1abc9c','#e91e63','#ff5722','#607d8b']
+const DEFAULT_PRIZES = [
+  {id:'1',label:'Cafe offert',color:'#c0392b',emoji:'☕'},
+  {id:'2',label:'Dessert offert',color:'#d4a017',emoji:'🍰'},
+  {id:'3',label:'-10% sur votre note',color:'#2ecc71',emoji:'💸'},
+  {id:'4',label:'Boisson offerte',color:'#3498db',emoji:'🥤'},
+  {id:'5',label:'Entree offerte',color:'#9b59b6',emoji:'🥗'},
+  {id:'6',label:'Tentez encore !',color:'#e67e22',emoji:'🎲'},
+  {id:'7',label:'Anniversaire surprise',color:'#1abc9c',emoji:'🎂'},
+  {id:'8',label:'Pizza offerte',color:'#e74c3c',emoji:'🍕'},
+]
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  renderColorGrid()
+  renderBusinessList()
+  setupDragDrop()
+})
+
+// ─── RENDER LIST ─────────────────────────────────────────────────────────────
+function renderBusinessList() {
+  const all = getAllBusinesses()
+  const grid = document.getElementById('biz-grid')
+  const empty = document.getElementById('empty-state')
+  const statsRow = document.getElementById('stats-row')
+
+  if (all.length === 0) {
+    grid.innerHTML = ''
+    empty.style.display = 'block'
+    statsRow.style.display = 'none'
+    return
+  }
+
+  empty.style.display = 'none'
+  statsRow.style.display = 'grid'
+  const totalReviews = all.reduce((s, b) => s + (b.reviewCount || 0), 0)
+  statsRow.innerHTML = `
+    <div class="stat-card"><div class="stat-num">${all.length}</div><div class="stat-lbl">Commerces</div></div>
+    <div class="stat-card"><div class="stat-num">${totalReviews}</div><div class="stat-lbl">Avis collectes</div></div>
+    <div class="stat-card"><div class="stat-num">${all.reduce((s,b)=>s+(b.prizes?.length||0),0)}</div><div class="stat-lbl">Lots configures</div></div>
+  `
+
+  grid.innerHTML = all.map(b => {
+    const color = b.primaryColor || '#d4a017'
+    const avatar = b.logoUrl
+      ? `<img class="biz-avatar" src="${b.logoUrl}" alt="">`
+      : `<div class="biz-avatar-letter" style="background:${color}">${(b.name[0]||'S').toUpperCase()}</div>`
+    return `
+      <div class="biz-card" style="border-color:${color}22;">
+        <div class="biz-card-header">
+          ${avatar}
+          <div>
+            <div class="biz-name">${b.name}</div>
+            <div class="biz-cat">${b.category||''}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;">
+          <span class="tag" style="background:${color}22;color:${color};border-color:${color}44;">${b.prizes?.length||0} lots</span>
+          ${b.reviewCount ? `<span class="tag">${b.reviewCount} avis</span>` : ''}
+        </div>
+        <div class="biz-actions">
+          <button class="btn btn-ghost btn-sm" onclick="showQR('${b.id}')">QR Code</button>
+          <button class="btn btn-ghost btn-sm" onclick="openClient('${b.slug}')">Apercu</button>
+          <button class="btn btn-primary btn-sm" onclick="openFlyer('${b.id}')">Flyer</button>
+          <button class="btn btn-ghost btn-sm" onclick="editBusiness('${b.id}')">Modifier</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteBiz('${b.id}')">Supprimer</button>
+        </div>
+      </div>
+    `
+  }).join('')
+}
+
+// ─── MODAL ───────────────────────────────────────────────────────────────────
+function openModal(id = null) {
+  editingId = id
+  currentStep = 1
+  prizes = JSON.parse(JSON.stringify(DEFAULT_PRIZES))
+
+  if (id) {
+    const b = getAllBusinesses().find(x => x.id === id)
+    if (!b) return
+    document.getElementById('modal-title').textContent = 'Modifier ' + b.name
+    document.getElementById('f-name').value = b.name || ''
+    document.getElementById('f-cat').value = b.category || 'Restaurant'
+    document.getElementById('f-slogan').value = b.slogan || ''
+    document.getElementById('f-color').value = b.primaryColor || '#d4a017'
+    document.getElementById('f-google').value = b.googleReviewLink || ''
+    document.getElementById('f-insta').value = b.socialLinks?.instagram || ''
+    document.getElementById('f-fb').value = b.socialLinks?.facebook || ''
+    document.getElementById('f-tiktok').value = b.socialLinks?.tiktok || ''
+    document.getElementById('f-web').value = b.socialLinks?.website || ''
+    document.getElementById('f-promo').value = b.promoText || ''
+    document.getElementById('f-fontsize').value = b.fontSize || 'md'
+    prizes = b.prizes?.length ? JSON.parse(JSON.stringify(b.prizes)) : prizes
+    // Images
+    if (b.logoUrl) {
+      document.getElementById('logo-preview').src = b.logoUrl
+      document.getElementById('logo-preview').style.display = 'block'
+      document.getElementById('logo-placeholder').style.display = 'none'
+    }
+    if (b.mainPhotoUrl) {
+      document.getElementById('main-preview').src = b.mainPhotoUrl
+      document.getElementById('main-preview').style.display = 'block'
+      document.getElementById('main-placeholder').style.display = 'none'
+    }
+  } else {
+    document.getElementById('modal-title').textContent = 'Nouveau commerce'
+    document.getElementById('f-name').value = ''
+    document.getElementById('f-cat').value = 'Restaurant'
+    document.getElementById('f-slogan').value = ''
+    document.getElementById('f-color').value = '#d4a017'
+    document.getElementById('f-google').value = ''
+    document.getElementById('f-insta').value = ''
+    document.getElementById('f-fb').value = ''
+    document.getElementById('f-tiktok').value = ''
+    document.getElementById('f-web').value = ''
+    document.getElementById('f-promo').value = ''
+    document.getElementById('f-fontsize').value = 'md'
+    document.getElementById('logo-preview').src = ''
+    document.getElementById('logo-preview').style.display = 'none'
+    document.getElementById('logo-placeholder').style.display = 'flex'
+    document.getElementById('main-preview').src = ''
+    document.getElementById('main-preview').style.display = 'none'
+    document.getElementById('main-placeholder').style.display = 'flex'
+  }
+
+  renderPrizes()
+  goStep(1)
+  document.getElementById('modal').style.display = 'flex'
+}
+
+function editBusiness(id) { openModal(id) }
+
+function closeModal() {
+  document.getElementById('modal').style.display = 'none'
+  editingId = null
+}
+
+function goStep(n) {
+  for (let i = 1; i <= 5; i++) {
+    document.getElementById('step' + i).style.display = i === n ? 'block' : 'none'
+    document.getElementById('tab' + i).classList.toggle('active', i === n)
+  }
+  currentStep = n
+  document.getElementById('btn-prev').style.display = n > 1 ? 'inline-flex' : 'none'
+  document.getElementById('btn-next').style.display = n < 5 ? 'inline-flex' : 'none'
+  document.getElementById('btn-save').style.display = n === 5 ? 'inline-flex' : 'none'
+}
+
+function nextStep() { if (currentStep < 5) goStep(currentStep + 1) }
+function prevStep() { if (currentStep > 1) goStep(currentStep - 1) }
+
+// ─── PRIZES ──────────────────────────────────────────────────────────────────
+function renderPrizes() {
+  document.getElementById('prize-list').innerHTML = prizes.map((p, i) => `
+    <div class="prize-item">
+      <input type="color" class="prize-color-input" value="${p.color}" onchange="prizes[${i}].color=this.value;document.getElementById('dot-${i}').style.background=this.value">
+      <div class="prize-color-dot" id="dot-${i}" style="background:${p.color}"></div>
+      <input class="prize-emoji-input" value="${p.emoji||'🎁'}" maxlength="2" oninput="prizes[${i}].emoji=this.value">
+      <input class="prize-label-input" value="${p.label}" placeholder="Nom du lot" oninput="prizes[${i}].label=this.value">
+      ${prizes.length > 2 ? `<button class="btn btn-danger btn-sm" onclick="removePrize(${i})">✕</button>` : ''}
+    </div>
+  `).join('')
+}
+
+function addPrize() {
+  if (prizes.length >= 8) return
+  prizes.push({ id: Date.now().toString(), label: 'Nouveau lot', color: PRIZE_COLORS[prizes.length % PRIZE_COLORS.length], emoji: '🎁' })
+  renderPrizes()
+}
+
+function removePrize(i) {
+  prizes.splice(i, 1)
+  renderPrizes()
+}
+
+// ─── SAVE ────────────────────────────────────────────────────────────────────
+function saveBusiness() {
+  const name = document.getElementById('f-name').value.trim()
+  if (!name) { showNotif('⚠️ Entrez un nom de commerce', '#e74c3c'); goStep(1); return }
+
+  const existing = editingId ? getAllBusinesses().find(b => b.id === editingId) : null
+  const biz = {
+    id: editingId || Date.now().toString(),
+    slug: existing?.slug || generateSlug(name),
+    name,
+    category: document.getElementById('f-cat').value,
+    slogan: document.getElementById('f-slogan').value,
+    primaryColor: document.getElementById('f-color').value,
+    logoUrl: document.getElementById('logo-preview').src || '',
+    mainPhotoUrl: document.getElementById('main-preview').src || '',
+    dishPhotos: [],
+    googleReviewLink: document.getElementById('f-google').value,
+    socialLinks: {
+      instagram: document.getElementById('f-insta').value,
+      facebook: document.getElementById('f-fb').value,
+      tiktok: document.getElementById('f-tiktok').value,
+      website: document.getElementById('f-web').value,
+    },
+    promoText: document.getElementById('f-promo').value,
+    fontSize: document.getElementById('f-fontsize').value,
+    prizes: prizes.filter(p => p.label),
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    reviewCount: existing?.reviewCount || 0,
+  }
+
+  saveBusinessToStore(biz)
+  closeModal()
+  renderBusinessList()
+  showNotif('Commerce enregistre !')
+}
+
+// ─── DELETE ──────────────────────────────────────────────────────────────────
+function deleteBiz(id) {
+  const b = getAllBusinesses().find(x => x.id === id)
+  if (!confirm(`Supprimer "${b?.name}" ?`)) return
+  deleteBusinessFromStore(id)
+  renderBusinessList()
+  showNotif('Commerce supprime', '#e74c3c')
+}
+
+// ─── QR CODE ─────────────────────────────────────────────────────────────────
+function showQR(id) {
+  const b = getAllBusinesses().find(x => x.id === id)
+  if (!b) return
+  const url = b.googleReviewLink || window.location.origin + '/client.html?slug=' + b.slug
+  document.getElementById('qr-title').textContent = 'QR Code — ' + b.name
+  document.getElementById('qr-url').textContent = url
+  const canvas = document.getElementById('qr-canvas')
+  QRCode.toCanvas(canvas, url, { width: 260, margin: 2, errorCorrectionLevel: 'H', color: { dark: '#000', light: '#fff' } })
+  document.getElementById('qr-modal').style.display = 'flex'
+}
+
+function closeQR() { document.getElementById('qr-modal').style.display = 'none' }
+
+function downloadQR() {
+  const canvas = document.getElementById('qr-canvas')
+  const a = document.createElement('a')
+  a.download = 'qrcode-spinavis.png'
+  a.href = canvas.toDataURL('image/png')
+  a.click()
+}
+
+// ─── FLYER ───────────────────────────────────────────────────────────────────
+function openFlyer(id) {
+  const b = getAllBusinesses().find(x => x.id === id)
+  if (!b) return
+  // Open flyer in new tab, passing business id
+  const url = 'flyer.html?id=' + b.id
+  window.open(url, '_blank')
+}
+
+function openClient(slug) {
+  window.open('client.html?slug=' + slug, '_blank')
+}
+
+// ─── COLOR GRID ──────────────────────────────────────────────────────────────
+function renderColorGrid() {
+  const grid = document.getElementById('color-grid')
+  grid.innerHTML = COLOR_PRESETS.map(c => `
+    <div class="color-swatch" style="background:${c}" onclick="selectColor('${c}')" title="${c}"></div>
+  `).join('')
+}
+
+function selectColor(c) {
+  document.getElementById('f-color').value = c
+  document.querySelectorAll('.color-swatch').forEach(el => {
+    el.classList.toggle('selected', el.style.background === c || el.style.backgroundColor === c)
+  })
+}
+
+// ─── IMAGE UPLOAD ─────────────────────────────────────────────────────────────
+function triggerUpload(inputId) {
+  document.getElementById(inputId).click()
+}
+
+function handleImg(input, previewId, placeholderId) {
+  const file = input.files[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = e => {
+    const preview = document.getElementById(previewId)
+    const placeholder = document.getElementById(placeholderId)
+    preview.src = e.target.result
+    preview.style.display = 'block'
+    placeholder.style.display = 'none'
+  }
+  reader.readAsDataURL(file)
+}
+
+function setupDragDrop() {
+  ['logo-drop','main-drop'].forEach(id => {
+    const el = document.getElementById(id)
+    el.addEventListener('dragover', e => { e.preventDefault(); el.style.borderColor = 'var(--primary)' })
+    el.addEventListener('dragleave', () => { el.style.borderColor = '' })
+    el.addEventListener('drop', e => {
+      e.preventDefault(); el.style.borderColor = ''
+      const file = e.dataTransfer.files[0]
+      if (!file?.type.startsWith('image/')) return
+      const reader = new FileReader()
+      const isLogo = id === 'logo-drop'
+      reader.onload = ev => {
+        const preview = document.getElementById(isLogo ? 'logo-preview' : 'main-preview')
+        const placeholder = document.getElementById(isLogo ? 'logo-placeholder' : 'main-placeholder')
+        preview.src = ev.target.result
+        preview.style.display = 'block'
+        placeholder.style.display = 'none'
+      }
+      reader.readAsDataURL(file)
+    })
+  })
+}
+
+// ─── NOTIF ───────────────────────────────────────────────────────────────────
+function showNotif(msg, color = '#2ecc71') {
+  const el = document.getElementById('notif')
+  el.textContent = msg
+  el.style.background = color
+  el.classList.add('show')
+  setTimeout(() => el.classList.remove('show'), 2800)
+}
+</script>
+</body>
+</html>

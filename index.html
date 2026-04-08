@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpinAvis — Boostez vos avis Google</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;900&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  :root{
+    --bg:#08080f;--card:#111120;--border:#1e1e35;
+    --primary:#d4a017;--primary-dim:#d4a01722;
+    --text:#f5f0e8;--muted:#8a8a9a;--danger:#e74c3c;--success:#2ecc71;
+  }
+  body{background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',system-ui,sans-serif;min-height:100vh;}
+  a{color:inherit;text-decoration:none;}
+  button{cursor:pointer;font-family:inherit;}
+  input,select,textarea{font-family:inherit;}
+
+  /* ── LAYOUT ── */
+  .page{display:none;}
+  .page.active{display:block;}
+
+  /* ── LANDING ── */
+  .hero{max-width:900px;margin:0 auto;padding:80px 24px 60px;text-align:center;}
+  .hero-badge{display:inline-flex;align-items:center;gap:6px;background:var(--primary-dim);border:1px solid #d4a01744;border-radius:20px;padding:6px 16px;font-size:11px;font-weight:700;color:var(--primary);letter-spacing:2px;margin-bottom:28px;}
+  .hero-title{font-family:'Playfair Display',serif;font-size:clamp(36px,6vw,64px);font-weight:900;line-height:1.1;margin-bottom:18px;}
+  .hero-title span{color:var(--primary);}
+  .hero-sub{font-size:16px;color:var(--muted);max-width:520px;margin:0 auto 36px;line-height:1.7;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 28px;border-radius:12px;font-size:14px;font-weight:700;border:none;transition:all .2s;}
+  .btn-primary{background:var(--primary);color:#000;}
+  .btn-primary:hover{background:#c49010;}
+  .btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border);}
+  .btn-ghost:hover{background:var(--card);}
+  .btn-danger{background:var(--danger);color:#fff;}
+  .btn-danger:hover{background:#c0392b;}
+  .features{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;max-width:900px;margin:0 auto 60px;padding:0 24px;}
+  .feature-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;text-align:left;}
+  .feature-icon{width:44px;height:44px;border-radius:12px;background:var(--primary-dim);border:1px solid #d4a01744;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:14px;}
+  .feature-title{font-size:15px;font-weight:700;margin-bottom:6px;}
+  .feature-desc{font-size:12px;color:var(--muted);line-height:1.6;}
+
+  /* ── NAV ── */
+  nav{position:sticky;top:0;z-index:100;background:rgba(8,8,15,.85);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);}
+  .nav-inner{max-width:1100px;margin:0 auto;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;}
+  .nav-brand{font-weight:900;font-size:18px;color:var(--primary);}
+  .nav-links{display:flex;align-items:center;gap:8px;}
+
+  /* ── DASHBOARD ── */
+  .dashboard{max-width:1100px;margin:0 auto;padding:32px 24px;}
+  .dash-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:32px;flex-wrap:wrap;gap:12px;}
+  .dash-title{font-family:'Playfair Display',serif;font-size:28px;font-weight:900;}
+  .biz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px;}
+  .biz-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;}
+  .biz-card-header{display:flex;align-items:center;gap:12px;}
+  .biz-logo{width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;}
+  .biz-info h3{font-size:15px;font-weight:700;margin-bottom:2px;}
+  .biz-info p{font-size:11px;color:var(--muted);}
+  .biz-actions{display:flex;gap:8px;flex-wrap:wrap;}
+  .btn-sm{padding:8px 14px;font-size:12px;border-radius:9px;}
+  .empty-state{text-align:center;padding:80px 24px;color:var(--muted);}
+  .empty-icon{font-size:48px;margin-bottom:16px;opacity:.4;}
+  .empty-state h3{font-size:18px;font-weight:700;color:var(--text);margin-bottom:8px;}
+
+  /* ── FORM ── */
+  .form-page{max-width:700px;margin:0 auto;padding:32px 24px;}
+  .form-back{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;margin-bottom:24px;background:none;border:none;}
+  .form-back:hover{color:var(--text);}
+  .form-section{margin-bottom:28px;}
+  .form-section-title{font-size:13px;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:16px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;}
+  .field input,.field select,.field textarea{width:100%;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 14px;color:var(--text);font-size:14px;outline:none;transition:border-color .2s;}
+  .field input:focus,.field select,.field textarea:focus{border-color:var(--primary);}
+  .field select{appearance:none;}
+  .field textarea{resize:vertical;min-height:80px;}
+  .color-row{display:flex;align-items:center;gap:12px;}
+  .color-row input[type=color]{width:44px;height:44px;border:none;border-radius:10px;cursor:pointer;padding:0;}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .prize-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .prize-row input{flex:1;}
+  .prize-row .emoji-input{width:56px;text-align:center;}
+  .prize-row .color-dot{width:32px;height:32px;border-radius:8px;border:none;cursor:pointer;padding:0;}
+  .add-prize-btn{background:var(--primary-dim);border:1px dashed #d4a01755;border-radius:10px;width:100%;padding:10px;color:var(--primary);font-size:13px;font-weight:600;}
+  .add-prize-btn:hover{background:#d4a01733;}
+  .photo-preview{width:80px;height:80px;border-radius:10px;object-fit:cover;border:2px solid var(--border);}
+  .logo-preview{width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid var(--primary);}
+  .form-footer{display:flex;gap:10px;justify-content:flex-end;padding-top:16px;border-top:1px solid var(--border);}
+  .badge-count{background:var(--primary);color:#000;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700;}
+
+  /* ── MODAL ── */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:200;display:none;align-items:center;justify-content:center;padding:20px;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:28px;max-width:480px;width:100%;max-height:90vh;overflow-y:auto;}
+  .modal-title{font-size:18px;font-weight:800;margin-bottom:20px;}
+
+  /* ── TOAST ── */
+  .toast{position:fixed;bottom:24px;right:24px;z-index:300;background:#1e2a1e;border:1px solid #2ecc7155;color:#2ecc71;border-radius:12px;padding:14px 20px;font-size:13px;font-weight:600;transform:translateY(80px);opacity:0;transition:all .3s;pointer-events:none;}
+  .toast.show{transform:translateY(0);opacity:1;}
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar{width:6px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     NAV
+════════════════════════════════════════════ -->
+<nav>
+  <div class="nav-inner">
+    <div class="nav-brand" onclick="showPage('landing')" style="cursor:pointer;">SpinAvis</div>
+    <div class="nav-links">
+      <button class="btn btn-ghost btn-sm" onclick="showPage('landing')">Accueil</button>
+      <button class="btn btn-primary btn-sm" onclick="showPage('dashboard')">Dashboard</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════
+     PAGE: LANDING
+════════════════════════════════════════════ -->
+<div class="page active" id="page-landing">
+  <div class="hero">
+    <div class="hero-badge">NOUVEAU &bull; BOOSTEZ VOS AVIS</div>
+    <h1 class="hero-title">Transformez vos clients en<br><span>ambassadeurs Google</span></h1>
+    <p class="hero-sub">Creez une roulette de cadeaux personnalisee. Vos clients laissent un avis Google, tournent la roue et gagnent une recompense.</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="showPage('dashboard')">Creer mon espace</button>
+      <button class="btn btn-ghost" onclick="showPage('dashboard')">Voir la demo</button>
+    </div>
+  </div>
+  <div class="features">
+    <div class="feature-card">
+      <div class="feature-icon">🎡</div>
+      <div class="feature-title">Roulette personnalisee</div>
+      <div class="feature-desc">Creez vos lots, couleurs et recompenses. La roulette tourne apres chaque avis Google valide.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📱</div>
+      <div class="feature-title">QR Code pret a imprimer</div>
+      <div class="feature-desc">Generez et imprimez votre flyer en 1 clic. Posez-le sur vos tables et comptoirs.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">⭐</div>
+      <div class="feature-title">1 spin par jour</div>
+      <div class="feature-desc">Chaque client ne peut jouer qu une fois par jour pour eviter les abus.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🌐</div>
+      <div class="feature-title">100% hors ligne</div>
+      <div class="feature-desc">Toutes les donnees restent dans votre navigateur. Aucun serveur, aucun abonnement.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     PAGE: DASHBOARD
+════════════════════════════════════════════ -->
+<div class="page" id="page-dashboard">
+  <div class="dashboard">
+    <div class="dash-header">
+      <div>
+        <h1 class="dash-title">Mes commerces</h1>
+        <p style="color:var(--muted);font-size:13px;margin-top:4px;">Gerez vos etablissements et roulettes</p>
+      </div>
+      <button class="btn btn-primary" onclick="showForm()">+ Nouveau commerce</button>
+    </div>
+    <div class="biz-grid" id="biz-grid"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     PAGE: FORM (create/edit)
+════════════════════════════════════════════ -->
+<div class="page" id="page-form">
+  <div class="form-page">
+    <button class="form-back" onclick="showPage('dashboard')">&#8592; Retour</button>
+    <h2 style="font-family:'Playfair Display',serif;font-size:26px;font-weight:900;margin-bottom:28px;" id="form-title">Nouveau commerce</h2>
+    <input type="hidden" id="biz-id">
+
+    <!-- Identite -->
+    <div class="form-section">
+      <div class="form-section-title">Identite</div>
+      <div class="grid-2">
+        <div class="field"><label>Nom du commerce *</label><input type="text" id="f-name" placeholder="Le Bon Bistrot"></div>
+        <div class="field"><label>Categorie</label>
+          <select id="f-category">
+            <option>Restaurant</option><option>Pizzeria</option><option>Cafe / Bar</option>
+            <option>Salon de coiffure</option><option>Institut de beaute</option>
+            <option>Boulangerie</option><option>Brasserie</option><option>Fast-food</option>
+            <option>Epicerie</option><option>Autre commerce</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Slogan</label><input type="text" id="f-slogan" placeholder="Le meilleur bistrot du quartier"></div>
+      <div class="field">
+        <label>Couleur principale</label>
+        <div class="color-row">
+          <input type="color" id="f-color" value="#d4a017">
+          <input type="text" id="f-color-hex" value="#d4a017" style="width:100px;" oninput="syncColorHex()">
+          <span style="font-size:12px;color:var(--muted);">Couleur de la roulette et du flyer</span>
+        </div>
+      </div>
+      <div class="field"><label>Logo (URL ou base64)</label><input type="text" id="f-logo" placeholder="https://... ou coller une image base64"></div>
+    </div>
+
+    <!-- Google -->
+    <div class="form-section">
+      <div class="form-section-title">Lien Google Avis</div>
+      <div class="field"><label>Lien Google Maps / Avis *</label><input type="text" id="f-google" placeholder="https://g.page/r/..."></div>
+      <div class="field"><label>Texte promotionnel</label><textarea id="f-promo" placeholder="Laissez-nous un avis et tentez votre chance !"></textarea></div>
+    </div>
+
+    <!-- Lots -->
+    <div class="form-section">
+      <div class="form-section-title">Lots de la roulette</div>
+      <div id="prizes-list"></div>
+      <button class="add-prize-btn" onclick="addPrize()">+ Ajouter un lot</button>
+    </div>
+
+    <div class="form-footer">
+      <button class="btn btn-ghost" onclick="showPage('dashboard')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveBiz()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     MODAL: PRINT / FLYER
+════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-print">
+  <div class="modal">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <div class="modal-title" style="margin:0;">Telecharger le flyer</div>
+      <button onclick="closeModal('modal-print')" style="background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;">&#x2715;</button>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:20px;line-height:1.6;">
+      Le flyer HTML contient votre roulette, QR code et le design complet.<br>Ouvrez-le dans un navigateur puis imprimez (Ctrl+P, format A5).
+    </p>
+    <div class="field"><label>URL du QR code (votre domaine)</label><input type="text" id="print-url" placeholder="https://votre-site.com/r/slug"></div>
+    <div style="display:flex;gap:10px;margin-top:8px;">
+      <button class="btn btn-ghost" style="flex:1;" onclick="closeModal('modal-print')">Annuler</button>
+      <button class="btn btn-primary" style="flex:1;" id="btn-download" onclick="downloadFlyer()">Telecharger HTML</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════
+// DATA LAYER (localStorage)
+// ══════════════════════════════════════════════
+const STORE_KEY = 'spinavis_businesses'
+
+function getAllBiz() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || '[]') } catch { return [] }
+}
+function saveBizToStore(biz) {
+  const all = getAllBiz()
+  const idx = all.findIndex(b => b.id === biz.id)
+  if (idx >= 0) all[idx] = biz; else all.push(biz)
+  localStorage.setItem(STORE_KEY, JSON.stringify(all))
+}
+function deleteBizFromStore(id) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(getAllBiz().filter(b => b.id !== id)))
+}
+function generateSlug(name) {
+  return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') + '-' + Math.random().toString(36).slice(2, 6)
+}
+
+// ══════════════════════════════════════════════
+// PAGE ROUTING
+// ══════════════════════════════════════════════
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'))
+  document.getElementById('page-' + id).classList.add('active')
+  window.scrollTo(0, 0)
+  if (id === 'dashboard') renderDashboard()
+}
+
+// ══════════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════════
+function renderDashboard() {
+  const all = getAllBiz()
+  const grid = document.getElementById('biz-grid')
+  if (!all.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
+      <div class="empty-icon">🏪</div>
+      <h3>Aucun commerce</h3>
+      <p style="margin-bottom:20px;">Creez votre premier etablissement pour generer votre roulette.</p>
+      <button class="btn btn-primary" onclick="showForm()">Creer mon premier commerce</button>
+    </div>`
+    return
+  }
+  grid.innerHTML = all.map(b => {
+    const logoHtml = b.logoUrl
+      ? `<img src="${b.logoUrl}" class="biz-logo" style="background:transparent;">`
+      : `<div class="biz-logo" style="background:${b.primaryColor||'#d4a017'};color:#fff;">${(b.name[0]||'?').toUpperCase()}</div>`
+    return `<div class="biz-card">
+      <div class="biz-card-header">
+        ${logoHtml}
+        <div class="biz-info">
+          <h3>${b.name}</h3>
+          <p>${b.category || ''} &bull; ${b.prizes.length} lots</p>
+        </div>
+      </div>
+      <div class="biz-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openCustomerPage('${b.slug}')">Voir page client</button>
+        <button class="btn btn-ghost btn-sm" onclick="openPrint('${b.id}')">Flyer</button>
+        <button class="btn btn-primary btn-sm" onclick="showForm('${b.id}')">Modifier</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmDelete('${b.id}')">Supprimer</button>
+      </div>
+    </div>`
+  }).join('')
+}
+
+function openCustomerPage(slug) {
+  window.open('r.html?slug=' + encodeURIComponent(slug), '_blank')
+}
+
+function confirmDelete(id) {
+  if (confirm('Supprimer ce commerce ?')) {
+    deleteBizFromStore(id)
+    renderDashboard()
+    toast('Commerce supprime')
+  }
+}
+
+// ══════════════════════════════════════════════
+// FORM
+// ══════════════════════════════════════════════
+const DEFAULT_PRIZES = [
+  { id:'1', label:'Cafe offert',      color:'#c0392b', emoji:'☕' },
+  { id:'2', label:'Dessert offert',   color:'#d4a017', emoji:'🍰' },
+  { id:'3', label:'-10% sur note',    color:'#2ecc71', emoji:'💸' },
+  { id:'4', label:'Boisson offerte',  color:'#3498db', emoji:'🥤' },
+  { id:'5', label:'Entree offerte',   color:'#9b59b6', emoji:'🥗' },
+  { id:'6', label:'Tentez encore !',  color:'#e67e22', emoji:'🎲' },
+]
+
+let currentPrizes = []
+
+function showForm(bizId) {
+  showPage('form')
+  currentPrizes = []
+  if (bizId) {
+    const b = getAllBiz().find(x => x.id === bizId)
+    if (!b) return
+    document.getElementById('form-title').textContent = 'Modifier le commerce'
+    document.getElementById('biz-id').value = b.id
+    document.getElementById('f-name').value = b.name
+    document.getElementById('f-category').value = b.category
+    document.getElementById('f-slogan').value = b.slogan || ''
+    document.getElementById('f-color').value = b.primaryColor || '#d4a017'
+    document.getElementById('f-color-hex').value = b.primaryColor || '#d4a017'
+    document.getElementById('f-logo').value = b.logoUrl || ''
+    document.getElementById('f-google').value = b.googleReviewLink || ''
+    document.getElementById('f-promo').value = b.promoText || ''
+    currentPrizes = b.prizes.map(p => ({...p}))
+  } else {
+    document.getElementById('form-title').textContent = 'Nouveau commerce'
+    document.getElementById('biz-id').value = ''
+    document.getElementById('f-name').value = ''
+    document.getElementById('f-category').value = 'Restaurant'
+    document.getElementById('f-slogan').value = ''
+    document.getElementById('f-color').value = '#d4a017'
+    document.getElementById('f-color-hex').value = '#d4a017'
+    document.getElementById('f-logo').value = ''
+    document.getElementById('f-google').value = ''
+    document.getElementById('f-promo').value = ''
+    currentPrizes = DEFAULT_PRIZES.map(p => ({...p}))
+  }
+  renderPrizes()
+}
+
+function renderPrizes() {
+  const list = document.getElementById('prizes-list')
+  list.innerHTML = currentPrizes.map((p, i) => `
+    <div class="prize-row">
+      <input class="emoji-input" type="text" value="${p.emoji||''}" placeholder="🎁" oninput="updatePrize(${i},'emoji',this.value)">
+      <input type="text" value="${p.label}" placeholder="Nom du lot" oninput="updatePrize(${i},'label',this.value)">
+      <input type="color" class="prize-row color-dot" value="${p.color}" oninput="updatePrize(${i},'color',this.value)">
+      <button onclick="removePrize(${i})" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:0 4px;">&#x2715;</button>
+    </div>`).join('')
+}
+
+function updatePrize(i, key, val) { currentPrizes[i][key] = val }
+function removePrize(i) { currentPrizes.splice(i, 1); renderPrizes() }
+function addPrize() {
+  const colors = ['#c0392b','#d4a017','#2ecc71','#3498db','#9b59b6','#e67e22','#1abc9c','#e74c3c']
+  currentPrizes.push({ id: Date.now().toString(), label: 'Nouveau lot', color: colors[currentPrizes.length % colors.length], emoji: '🎁' })
+  renderPrizes()
+}
+
+function syncColorHex() {
+  const hex = document.getElementById('f-color-hex').value
+  if (/^#[0-9a-f]{6}$/i.test(hex)) document.getElementById('f-color').value = hex
+}
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'f-color') document.getElementById('f-color-hex').value = e.target.value
+})
+
+function saveBiz() {
+  const name = document.getElementById('f-name').value.trim()
+  if (!name) { alert('Le nom du commerce est obligatoire'); return }
+  const existingId = document.getElementById('biz-id').value
+  const existing = existingId ? getAllBiz().find(b => b.id === existingId) : null
+  const biz = {
+    id: existingId || crypto.randomUUID(),
+    slug: existing ? existing.slug : generateSlug(name),
+    name,
+    category: document.getElementById('f-category').value,
+    slogan: document.getElementById('f-slogan').value.trim(),
+    primaryColor: document.getElementById('f-color').value,
+    logoUrl: document.getElementById('f-logo').value.trim(),
+    googleReviewLink: document.getElementById('f-google').value.trim(),
+    promoText: document.getElementById('f-promo').value.trim(),
+    prizes: currentPrizes.filter(p => p.label.trim()),
+    mainPhotoUrl: existing ? existing.mainPhotoUrl : '',
+    dishPhotos: existing ? existing.dishPhotos : [],
+    socialLinks: existing ? existing.socialLinks : {},
+    fontSize: 'md',
+    createdAt: existing ? existing.createdAt : new Date().toISOString(),
+    reviewCount: existing ? existing.reviewCount : 0,
+  }
+  saveBizToStore(biz)
+  showPage('dashboard')
+  toast('Commerce enregistre !')
+}
+
+// ══════════════════════════════════════════════
+// PRINT / FLYER DOWNLOAD
+// ══════════════════════════════════════════════
+let printBizId = null
+
+function openPrint(bizId) {
+  printBizId = bizId
+  const b = getAllBiz().find(x => x.id === bizId)
+  if (!b) return
+  const origin = window.location.origin + window.location.pathname.replace('index.html','')
+  document.getElementById('print-url').value = origin + 'r.html?slug=' + b.slug
+  document.getElementById('modal-print').classList.add('open')
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open')
+}
+
+function downloadFlyer() {
+  const b = getAllBiz().find(x => x.id === printBizId)
+  if (!b) return
+  const url = document.getElementById('print-url').value.trim() || (window.location.origin + '/r.html?slug=' + b.slug)
+  const btn = document.getElementById('btn-download')
+  btn.textContent = 'Generation...'
+  btn.disabled = true
+  buildAndDownloadFlyer(b, url).finally(() => {
+    btn.textContent = 'Telecharger HTML'
+    btn.disabled = false
+    closeModal('modal-print')
+  })
+}
+
+async function buildAndDownloadFlyer(b, pageUrl) {
+  const primary = b.primaryColor || '#d4a017'
+  const prizes = b.prizes.length >= 2 ? b.prizes : DEFAULT_PRIZES
+
+  // QR via Google Charts API (no library needed)
+  const qrUrl = `https://chart.googleapis.com/chart?cht=qr&chs=300x300&chl=${encodeURIComponent(pageUrl)}&choe=UTF-8`
+
+  const toRad = d => d * Math.PI / 180
+  const n = prizes.length, arcD = 360 / n, R = 150, CX = 160, CY = 160
+  const slices = prizes.map((p, i) => {
+    const a0 = i * arcD - 90, a1 = a0 + arcD
+    const x1 = CX + R * Math.cos(toRad(a0)), y1 = CY + R * Math.sin(toRad(a0))
+    const x2 = CX + R * Math.cos(toRad(a1)), y2 = CY + R * Math.sin(toRad(a1))
+    const large = arcD > 180 ? 1 : 0
+    const mid = a0 + arcD / 2
+    const tx = CX + (R - 40) * Math.cos(toRad(mid)), ty = CY + (R - 40) * Math.sin(toRad(mid))
+    const lbl = p.label.length > 9 ? p.label.slice(0, 9) + '...' : p.label
+    return `<path d="M${CX},${CY} L${x1.toFixed(1)},${y1.toFixed(1)} A${R},${R} 0 ${large},1 ${x2.toFixed(1)},${y2.toFixed(1)} Z" fill="${p.color}" stroke="rgba(0,0,0,0.15)" stroke-width="1"/>
+    <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="10" font-weight="700" transform="rotate(${(mid+90).toFixed(1)},${tx.toFixed(1)},${ty.toFixed(1)})">${lbl}</text>`
+  }).join('\n')
+
+  const logoHtml = b.logoUrl
+    ? `<img src="${b.logoUrl}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid ${primary};">`
+    : `<div style="width:56px;height:56px;border-radius:50%;background:${primary};display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:#fff;">${(b.name[0]||'S').toUpperCase()}</div>`
+
+  const prizesHtml = prizes.map(p =>
+    `<div style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;background:${p.color}22;border:1px solid ${p.color}55;">
+      <span>${p.emoji||''}</span>
+      <span style="font-size:12px;font-weight:600;color:#f0f0f0;">${p.label}</span>
+    </div>`).join('')
+
+  const html = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flyer — ${b.name}</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Plus+Jakarta+Sans:wght@400;600;700;900&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#1a1a2e;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:40px 20px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;}
+  .flyer{width:420px;background:linear-gradient(160deg,#08080f,#13131c);border-radius:20px;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.5);}
+  @media print{body{background:#fff;padding:0;}.flyer{box-shadow:none;border-radius:0;}@page{size:A5 portrait;margin:0;}}
+</style>
+</head>
+<body>
+<div class="flyer">
+  <div style="height:5px;background:linear-gradient(90deg,transparent,${primary},transparent);"></div>
+  <div style="padding:22px 24px 14px;display:flex;align-items:center;justify-content:space-between;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      ${logoHtml}
+      <div>
+        <div style="font-size:17px;font-weight:900;color:#f5f0e8;">${b.name}</div>
+        <div style="font-size:11px;color:#8a8a9a;margin-top:2px;">${b.slogan||b.category||''}</div>
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div style="color:${primary};font-size:16px;">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+      <div style="font-size:9px;color:#8a8a9a;margin-top:2px;">Laissez votre avis</div>
+    </div>
+  </div>
+  <div style="text-align:center;padding:0 24px 8px;">
+    <div style="display:inline-block;background:${primary}22;border:1px solid ${primary}44;border-radius:20px;padding:4px 14px;font-size:9px;font-weight:700;color:${primary};letter-spacing:2px;margin-bottom:10px;">SCANNEZ &bull; NOTEZ &bull; GAGNEZ</div>
+    <div style="font-family:'Playfair Display',serif;font-size:25px;font-weight:900;color:#f5f0e8;line-height:1.2;">Donnez votre avis,</div>
+    <div style="font-family:'Playfair Display',serif;font-size:25px;font-weight:900;color:${primary};line-height:1.3;">gagnez un cadeau !</div>
+  </div>
+  <div style="display:flex;justify-content:center;padding:4px 0 2px;position:relative;">
+    <div style="position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:20px solid ${primary};z-index:10;"></div>
+    <svg width="300" height="300" viewBox="0 0 320 320">
+      <defs><radialGradient id="hG" cx="40%" cy="35%"><stop offset="0%" stop-color="#f5d060"/><stop offset="100%" stop-color="#a07810"/></radialGradient></defs>
+      ${slices}
+      <circle cx="160" cy="160" r="154" fill="none" stroke="${primary}" stroke-width="5" opacity="0.8"/>
+      <circle cx="160" cy="160" r="26" fill="url(#hG)" stroke="#000" stroke-width="2"/>
+      <text x="160" y="164" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="900" fill="#000" font-family="system-ui">SPIN</text>
+    </svg>
+  </div>
+  <div style="padding:8px 22px 10px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">${prizesHtml}</div>
+  <div style="margin:4px 22px 16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:16px;display:flex;align-items:center;gap:16px;">
+    <div style="padding:8px;background:#fff;border-radius:10px;border:3px solid ${primary};flex-shrink:0;">
+      <img src="${qrUrl}" style="width:150px;height:150px;display:block;border-radius:6px;" alt="QR Code">
+    </div>
+    <div style="flex:1;">
+      <div style="font-size:11px;font-weight:700;color:${primary};margin-bottom:10px;text-transform:uppercase;letter-spacing:1px;">Comment jouer ?</div>
+      ${[
+        {n:'1',t:'Scannez le QR code avec votre telephone',c:primary},
+        {n:'2',t:'Laissez votre avis Google',c:'#e74c3c'},
+        {n:'3',t:'Revenez tourner la roulette !',c:'#2ecc71'},
+      ].map(s=>`<div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;">
+        <div style="width:22px;height:22px;min-width:22px;border-radius:50%;background:${s.c};display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:#fff;">${s.n}</div>
+        <div style="font-size:11px;color:#f5f0e8;line-height:1.45;padding-top:3px;">${s.t}</div>
+      </div>`).join('')}
+    </div>
+  </div>
+  <div style="border-top:1px solid ${primary}33;padding:10px 24px;display:flex;align-items:center;justify-content:space-between;">
+    <div style="font-size:10px;font-weight:700;color:${primary};">SpinAvis</div>
+    <div style="font-size:9px;color:#8a8a9a;">Boostez vos avis Google</div>
+  </div>
+</div>
+</body>
+</html>`
+
+  const blob = new Blob([html], {type:'text/html;charset=utf-8'})
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = `flyer-${b.slug}.html`
+  document.body.appendChild(a); a.click(); document.body.removeChild(a)
+  URL.revokeObjectURL(a.href)
+}
+
+// ══════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════
+function toast(msg) {
+  const t = document.getElementById('toast')
+  t.textContent = msg; t.classList.add('show')
+  setTimeout(() => t.classList.remove('show'), 3000)
+}
+
+// ══════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════
+showPage('landing')
+</script>
+</body>
+</html>

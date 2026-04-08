@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpinAvis — Flyer</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Plus+Jakarta+Sans:wght@400;600;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--bg:#0a0a12;--card:#13131e;--border:#1e1e2e;--txt:#f0eee8;--muted:#6b6b80;--primary:#d4a017;--font:'Plus Jakarta Sans',system-ui,sans-serif;}
+body{background:var(--bg);color:var(--txt);font-family:var(--font);display:flex;min-height:100vh;}
+button{cursor:pointer;font-family:var(--font);}
+
+/* Sidebar */
+.sidebar{width:300px;min-width:300px;background:var(--card);border-right:1px solid var(--border);padding:20px;overflow-y:auto;flex-shrink:0;display:flex;flex-direction:column;gap:4px;}
+.sidebar-title{font-size:16px;font-weight:900;color:var(--primary);margin-bottom:12px;}
+.section-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:14px 0 8px;}
+.field label{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:5px;}
+.field{margin-bottom:12px;}
+.field input,.field select,.field textarea{width:100%;background:#0c0c18;border:1.5px solid var(--border);border-radius:8px;padding:8px 11px;font-size:12px;color:var(--txt);outline:none;font-family:var(--font);}
+.field input:focus,.field textarea:focus{border-color:var(--primary);}
+.field textarea{resize:vertical;min-height:60px;}
+.field select{appearance:none;}
+.color-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+.cswatch{width:26px;height:26px;border-radius:6px;cursor:pointer;border:2px solid transparent;}
+.cswatch.sel{border-color:#fff;transform:scale(1.15);}
+
+.template-btns{display:flex;gap:6px;margin-bottom:14px;}
+.tpl-btn{flex:1;padding:8px;border-radius:8px;font-size:11px;font-weight:700;border:1.5px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;}
+.tpl-btn.active{border-color:var(--primary);color:var(--primary);background:rgba(212,160,23,.1);}
+
+.btn{display:flex;align-items:center;justify-content:center;gap:7px;padding:11px 16px;border-radius:10px;font-size:13px;font-weight:700;border:none;width:100%;cursor:pointer;font-family:var(--font);}
+.btn-primary{background:var(--primary);color:#000;margin-top:10px;}
+.btn-primary:hover{opacity:.88;}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border);margin-top:6px;}
+.btn-ghost:hover{color:var(--txt);}
+
+/* Preview */
+.preview-area{flex:1;overflow:auto;padding:30px;display:flex;flex-direction:column;align-items:center;background:#060610;}
+.preview-label{font-size:11px;color:var(--muted);margin-bottom:16px;text-align:center;}
+#flyer-preview{transform-origin:top center;}
+
+/* Loader */
+.loader{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,.3);border-top-color:#000;border-radius:50%;animation:spin .6s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="sidebar-title">SpinAvis — Flyer</div>
+
+  <div class="section-title">Commerce</div>
+  <div class="field"><label>Charger depuis le dashboard</label>
+    <select id="biz-select" onchange="loadBusiness(this.value)">
+      <option value="">— Choisir un commerce —</option>
+    </select>
+  </div>
+
+  <div class="section-title">Apparence</div>
+  <div class="template-btns">
+    <button class="tpl-btn active" id="tpl-noir" onclick="setTemplate('noir')">Noir</button>
+    <button class="tpl-btn" id="tpl-blanc" onclick="setTemplate('blanc')">Blanc</button>
+    <button class="tpl-btn" id="tpl-couleur" onclick="setTemplate('couleur')">Couleur</button>
+  </div>
+
+  <div class="field"><label>Couleur principale</label>
+    <div class="color-row" id="color-row"></div>
+    <input type="color" id="f-color" value="#d4a017" oninput="state.primary=this.value;refreshPreview()">
+  </div>
+
+  <div class="section-title">Contenu</div>
+  <div class="field"><label>Nom du commerce</label><input id="f-name" type="text" oninput="state.name=this.value;refreshPreview()"></div>
+  <div class="field"><label>Slogan / Categorie</label><input id="f-slogan" type="text" oninput="state.slogan=this.value;refreshPreview()"></div>
+  <div class="field"><label>URL Google Reviews (pour le QR)</label><input id="f-qr" type="url" oninput="state.qrUrl=this.value;debouncedRefresh()"></div>
+
+  <div class="section-title">Actions</div>
+  <button class="btn btn-primary" onclick="downloadFlyer()" id="dl-btn">⬇ Telecharger le flyer HTML</button>
+  <button class="btn btn-ghost" onclick="window.print()">🖨 Imprimer</button>
+  <a href="dashboard.html" style="text-decoration:none"><button class="btn btn-ghost" style="margin-top:6px;">← Retour dashboard</button></a>
+</div>
+
+<!-- PREVIEW -->
+<div class="preview-area">
+  <div class="preview-label">Apercu en temps reel — Format A4 imprimable</div>
+  <div id="flyer-preview"></div>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const STORE_KEY = 'spinavis_businesses'
+const FALLBACK_PRIZES = [
+  {label:'Cafe offert',color:'#c0392b',emoji:'☕'},
+  {label:'Dessert offert',color:'#d4a017',emoji:'🍰'},
+  {label:'-10%',color:'#2ecc71',emoji:'💸'},
+  {label:'Boisson offerte',color:'#3498db',emoji:'🥤'},
+  {label:'Entree offerte',color:'#9b59b6',emoji:'🥗'},
+  {label:'Tentez encore !',color:'#e67e22',emoji:'🎲'},
+]
+const COLOR_PRESETS = ['#d4a017','#e74c3c','#3498db','#2ecc71','#9b59b6','#e67e22','#1abc9c','#e91e63']
+
+let state = {
+  name: 'Mon Restaurant',
+  slogan: 'Le meilleur du quartier !',
+  qrUrl: 'https://g.page/r/votre-restaurant/review',
+  primary: '#d4a017',
+  template: 'noir',
+  prizes: FALLBACK_PRIZES,
+  logoUrl: '',
+}
+let qrCache = {}
+let refreshTimer = null
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  renderColorRow()
+  loadBusinessList()
+  // Check if id passed in URL
+  const id = new URLSearchParams(location.search).get('id')
+  if (id) {
+    const b = getBusinessById(id)
+    if (b) applyBusiness(b)
+  }
+  refreshPreview()
+})
+
+function getBusinessById(id) {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)||'[]').find(b=>b.id===id)||null } catch { return null }
+}
+
+function loadBusinessList() {
+  try {
+    const all = JSON.parse(localStorage.getItem(STORE_KEY)||'[]')
+    const sel = document.getElementById('biz-select')
+    all.forEach(b => { const o=document.createElement('option'); o.value=b.id; o.textContent=b.name; sel.appendChild(o) })
+  } catch {}
+}
+
+function loadBusiness(id) {
+  if (!id) return
+  const b = getBusinessById(id)
+  if (b) applyBusiness(b)
+}
+
+function applyBusiness(b) {
+  state.name = b.name || ''
+  state.slogan = b.slogan || b.category || ''
+  state.qrUrl = b.googleReviewLink || ''
+  state.primary = b.primaryColor || '#d4a017'
+  state.prizes = b.prizes?.length >= 2 ? b.prizes : FALLBACK_PRIZES
+  state.logoUrl = b.logoUrl || ''
+  document.getElementById('f-name').value = state.name
+  document.getElementById('f-slogan').value = state.slogan
+  document.getElementById('f-qr').value = state.qrUrl
+  document.getElementById('f-color').value = state.primary
+  qrCache = {}
+  refreshPreview()
+}
+
+// ─── TEMPLATE ─────────────────────────────────────────────────────────────────
+function setTemplate(t) {
+  state.template = t
+  document.querySelectorAll('.tpl-btn').forEach(b=>b.classList.remove('active'))
+  document.getElementById('tpl-'+t).classList.add('active')
+  refreshPreview()
+}
+
+// ─── COLORS ──────────────────────────────────────────────────────────────────
+function renderColorRow() {
+  document.getElementById('color-row').innerHTML = COLOR_PRESETS.map(c =>
+    `<div class="cswatch" style="background:${c}" onclick="pickColor('${c}')"></div>`
+  ).join('')
+}
+function pickColor(c) {
+  state.primary = c
+  document.getElementById('f-color').value = c
+  document.querySelectorAll('.cswatch').forEach(el => el.classList.toggle('sel', el.style.background===c||el.style.backgroundColor===c))
+  refreshPreview()
+}
+
+// ─── ROULETTE SVG ─────────────────────────────────────────────────────────────
+function buildRouletteSVG(prizes, primary, size) {
+  const n = prizes.length
+  const arc = (2*Math.PI)/n
+  const cx = size/2, cy = size/2
+  const r = size/2 - 16
+  const rLbl = r*0.66
+  const hubR = size*0.1
+  const xy = (a,rad)=>({x:cx+rad*Math.cos(a),y:cy+rad*Math.sin(a)})
+
+  const slices = prizes.map((p,i) => {
+    const a0=-Math.PI/2+i*arc, a1=a0+arc
+    const s=xy(a0,r), e=xy(a1,r)
+    const lg=arc>Math.PI?1:0
+    const mid=a0+arc/2, lp=xy(mid,rLbl)
+    const deg=(mid*180)/Math.PI+90
+    const maxL=n<=6?11:8
+    const lbl=p.label.length>maxL?p.label.slice(0,maxL-1)+'...':p.label
+    const eFS=n<=6?17:14, tFS=n<=6?11:9
+    return `<path d="M ${cx} ${cy} L ${s.x.toFixed(1)} ${s.y.toFixed(1)} A ${r} ${r} 0 ${lg} 1 ${e.x.toFixed(1)} ${e.y.toFixed(1)} Z" fill="${p.color}"/>`
+      +`<line x1="${cx}" y1="${cy}" x2="${s.x.toFixed(1)}" y2="${s.y.toFixed(1)}" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"/>`
+      +`<g transform="translate(${lp.x.toFixed(1)},${lp.y.toFixed(1)}) rotate(${deg.toFixed(1)})">`
+      +`<text x="0" y="${-(tFS+3)}" text-anchor="middle" font-size="${eFS}" font-family="sans-serif">${p.emoji||'🎁'}</text>`
+      +`<text x="0" y="${tFS}" text-anchor="middle" dominant-baseline="middle" font-size="${tFS}" font-weight="700" fill="rgba(255,255,255,0.95)" font-family="system-ui">${lbl}</text>`
+      +`</g>`
+  }).join('')
+
+  const rings = `<circle cx="${cx}" cy="${cy}" r="${r+12}" fill="none" stroke="${primary}" stroke-width="1" stroke-dasharray="6 4" opacity="0.35"/>`
+    +`<circle cx="${cx}" cy="${cy}" r="${r+6}" fill="none" stroke="${primary}" stroke-width="3" opacity="0.45"/>`
+    +`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>`
+    +`<circle cx="${cx}" cy="${cy}" r="${hubR+4}" fill="rgba(0,0,0,0.3)"/>`
+    +`<circle cx="${cx}" cy="${cy}" r="${hubR}" fill="url(#hg)"/>`
+    +`<circle cx="${cx}" cy="${cy}" r="${hubR}" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="2"/>`
+    +`<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="800" fill="#1a0e00" font-family="system-ui">SPIN</text>`
+    +`<polygon points="${cx},${cy-r-18} ${cx-12},${cy-r+4} ${cx+12},${cy-r+4}" fill="${primary}" stroke="rgba(255,255,255,0.8)" stroke-width="1.5"/>`
+
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">`
+    +`<defs><radialGradient id="hg" cx="38%" cy="35%"><stop offset="0%" stop-color="#f8e070"/><stop offset="100%" stop-color="${primary}"/></radialGradient></defs>`
+    +slices+rings+`</svg>`
+}
+
+// ─── QR CODE ──────────────────────────────────────────────────────────────────
+async function getQRDataUrl(url) {
+  if (!url) return ''
+  if (qrCache[url]) return qrCache[url]
+  try {
+    const canvas = document.createElement('canvas')
+    await QRCode.toCanvas(canvas, url, {width:300,margin:2,errorCorrectionLevel:'H',color:{dark:'#000',light:'#fff'}})
+    const dataUrl = canvas.toDataURL('image/png')
+    qrCache[url] = dataUrl
+    return dataUrl
+  } catch { return '' }
+}
+
+// ─── FLYER HTML BUILDER ───────────────────────────────────────────────────────
+function buildFlyerHTML(qrDataUrl) {
+  const {name,slogan,primary,template,prizes,logoUrl,qrUrl} = state
+  const p = prizes.length>=2?prizes:FALLBACK_PRIZES
+  const svg = buildRouletteSVG(p, primary, 300)
+
+  const isDark = template!=='blanc'
+  const bgStart = template==='blanc'?'#ffffff':template==='couleur'?primary:'#08080f'
+  const bgEnd   = template==='blanc'?'#f0f0f0':template==='couleur'?'#0a0814':'#13131c'
+  const txt     = isDark?'#f5f0e8':'#111111'
+  const muted   = isDark?'#8a8a9a':'#666666'
+  const cardBg  = isDark?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.04)'
+  const cardBdr = isDark?'rgba(255,255,255,0.12)':'rgba(0,0,0,0.1)'
+
+  const logo = logoUrl
+    ? `<img src="${logoUrl}" style="width:50px;height:50px;border-radius:10px;object-fit:cover;">`
+    : `<div style="width:50px;height:50px;border-radius:10px;background:${primary};display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:#fff;">${(name[0]||'S').toUpperCase()}</div>`
+
+  const qrBlock = qrDataUrl
+    ? `<img src="${qrDataUrl}" style="width:150px;height:150px;display:block;border-radius:8px;">`
+    : `<div style="width:150px;height:150px;background:#eee;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#999;">QR Code</div>`
+
+  const prizesHtml = p.map(pr=>
+    `<div style="display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;background:${pr.color}20;border:1px solid ${pr.color}50;"><span style="font-size:13px;">${pr.emoji||'🎁'}</span><span style="font-size:11px;font-weight:600;color:${isDark?'#f0f0f0':'#222'};">${pr.label}</span></div>`
+  ).join('')
+
+  const qrShort = qrUrl.length>45?qrUrl.slice(0,45)+'...':qrUrl
+
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Flyer — ${name}</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Plus+Jakarta+Sans:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{width:210mm;min-height:297mm;background:linear-gradient(160deg,${bgStart},${bgEnd});font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:${txt};position:relative;overflow:hidden;}
+.bg1{position:absolute;top:-80px;right:-80px;width:320px;height:320px;border-radius:50%;background:${primary};opacity:.07;pointer-events:none;}
+.bg2{position:absolute;bottom:-60px;left:-60px;width:240px;height:240px;border-radius:50%;background:${primary};opacity:.05;pointer-events:none;}
+.page{width:210mm;min-height:297mm;padding:14mm 14mm 10mm;display:flex;flex-direction:column;position:relative;z-index:1;}
+.header{display:flex;align-items:center;justify-content:space-between;padding-bottom:8mm;border-bottom:2px solid ${primary};margin-bottom:8mm;}
+.biz-name{font-size:20px;font-weight:900;color:${txt};}
+.biz-sub{font-size:11px;color:${muted};margin-top:2px;text-transform:uppercase;letter-spacing:1px;}
+.stars{color:${primary};font-size:18px;letter-spacing:3px;}
+.hero{text-align:center;margin-bottom:6mm;}
+.badge{display:inline-block;background:${primary};color:#fff;font-size:9px;font-weight:700;letter-spacing:3px;padding:5px 18px;border-radius:30px;margin-bottom:5mm;text-transform:uppercase;}
+.h1{font-family:'Playfair Display',serif;font-size:36px;font-weight:900;color:${txt};line-height:1.1;margin-bottom:4px;}
+.h1 span{color:${primary};}
+.h-sub{font-size:13px;color:${muted};margin-top:4px;}
+.main{display:flex;gap:8mm;align-items:flex-start;flex:1;margin-bottom:5mm;}
+.left{flex:1;display:flex;flex-direction:column;align-items:center;}
+.wheel{width:240px;height:240px;margin-bottom:4mm;}
+.prizes-ttl{font-size:10px;font-weight:700;color:${primary};text-transform:uppercase;letter-spacing:2px;margin-bottom:3mm;text-align:center;}
+.prizes-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%;}
+.right{width:58mm;display:flex;flex-direction:column;gap:5mm;}
+.steps-box{background:${cardBg};border:1px solid ${cardBdr};border-radius:12px;padding:4mm;}
+.steps-ttl{font-size:10px;font-weight:700;color:${primary};text-transform:uppercase;letter-spacing:1px;margin-bottom:4mm;}
+.step{display:flex;align-items:flex-start;gap:8px;margin-bottom:3mm;}
+.step-n{width:22px;height:22px;min-width:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:#fff;}
+.step-t{font-size:11px;color:${txt};line-height:1.4;padding-top:3px;}
+.qr-box{background:#fff;border-radius:12px;padding:4mm;display:flex;flex-direction:column;align-items:center;gap:7px;border:2px solid ${primary};}
+.qr-lbl{font-size:10px;font-weight:700;color:#111;text-align:center;line-height:1.3;}
+.qr-url{font-size:8px;color:#999;text-align:center;word-break:break-all;margin-top:1px;}
+.footer{border-top:1px solid ${primary}44;padding-top:4mm;display:flex;align-items:center;justify-content:space-between;}
+.f-brand{font-size:11px;font-weight:900;color:${primary};}
+.f-tag{font-size:9px;color:${muted};}
+@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}@page{size:A4 portrait;margin:0;}}
+</style>
+</head>
+<body>
+<div class="bg1"></div><div class="bg2"></div>
+<div class="page">
+  <div class="header">
+    <div style="display:flex;align-items:center;gap:12px;">${logo}<div><div class="biz-name">${name}</div><div class="biz-sub">${slogan}</div></div></div>
+    <div style="text-align:right;"><div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><div style="font-size:9px;color:${muted};margin-top:2px;">Rejoignez nos clients</div></div>
+  </div>
+  <div class="hero">
+    <div class="badge">&#127881; Offre exclusive clients &#127881;</div>
+    <div class="h1">Donnez votre avis,<br><span>gagnez un cadeau !</span></div>
+    <div class="h-sub">Scannez le QR code &bull; Laissez un avis Google &bull; Tournez la roulette !</div>
+  </div>
+  <div class="main">
+    <div class="left">
+      <div class="wheel">${svg}</div>
+      <div class="prizes-ttl">&#127873; Lots a gagner</div>
+      <div class="prizes-grid">${prizesHtml}</div>
+    </div>
+    <div class="right">
+      <div class="steps-box">
+        <div class="steps-ttl">Comment jouer ?</div>
+        <div class="step"><div class="step-n" style="background:${primary};">1</div><div class="step-t">Scannez le QR code ci-dessous</div></div>
+        <div class="step"><div class="step-n" style="background:#e74c3c;">2</div><div class="step-t">Laissez votre avis Google (2 min)</div></div>
+        <div class="step"><div class="step-n" style="background:#f39c12;">3</div><div class="step-t">Montrez votre avis au comptoir</div></div>
+        <div class="step"><div class="step-n" style="background:#2ecc71;">4</div><div class="step-t">Tournez la roulette et gagnez !</div></div>
+      </div>
+      <div class="qr-box">
+        ${qrBlock}
+        <div class="qr-lbl">Scannez pour<br>laisser votre avis</div>
+        <div class="qr-url">${qrShort}</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <div class="f-brand">SpinAvis</div>
+    <div class="f-tag">Boostez vos avis Google automatiquement</div>
+  </div>
+</div>
+</body></html>`
+}
+
+// ─── PREVIEW ─────────────────────────────────────────────────────────────────
+async function refreshPreview() {
+  const qr = await getQRDataUrl(state.qrUrl)
+  const html = buildFlyerHTML(qr)
+  const preview = document.getElementById('flyer-preview')
+
+  // Render in iframe
+  let iframe = preview.querySelector('iframe')
+  if (!iframe) {
+    iframe = document.createElement('iframe')
+    iframe.style.cssText = 'border:none;width:794px;height:1123px;transform-origin:top center;'
+    preview.appendChild(iframe)
+    // Scale
+    const scale = Math.min((window.innerWidth-340)/820, 1)
+    iframe.style.transform = `scale(${scale})`
+    iframe.style.marginBottom = `${-(1123*(1-scale))}px`
+  }
+  const doc = iframe.contentDocument || iframe.contentWindow.document
+  doc.open(); doc.write(html); doc.close()
+}
+
+function debouncedRefresh() {
+  clearTimeout(refreshTimer)
+  refreshTimer = setTimeout(refreshPreview, 800)
+}
+
+// ─── DOWNLOAD ────────────────────────────────────────────────────────────────
+async function downloadFlyer() {
+  const btn = document.getElementById('dl-btn')
+  btn.innerHTML = '<span class="loader"></span> Generation...'
+  btn.disabled = true
+  try {
+    const qr = await getQRDataUrl(state.qrUrl)
+    const html = buildFlyerHTML(qr)
+    const blob = new Blob([html], {type:'text/html;charset=utf-8'})
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `flyer-${state.name.toLowerCase().replace(/\s+/g,'-')}.html`
+    a.click()
+    URL.revokeObjectURL(url)
+  } finally {
+    btn.innerHTML = '⬇ Telecharger le flyer HTML'
+    btn.disabled = false
+  }
+}
+</script>
+</body>
+</html>
